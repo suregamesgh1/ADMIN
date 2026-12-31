@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BANKERS CODE - ADMIN</title>
+<title>BANKERS AI - ADMIN</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#0f0026;color:#fff;padding-bottom:40px}
 header{padding:16px;display:flex;justify-content:space-between;align-items:center}
 .logo{font-size:24px;font-weight:900}.logo span{color:#00ff88}
+.backArrow{font-size:28px;font-weight:900;cursor:pointer;padding:6px 12px 6px 0;line-height:1}
 .tabs{display:flex;gap:8px;padding:0 16px;margin:10px 0;flex-wrap:wrap}
 .tab{flex:1;text-align:center;padding:12px;background:#2a0066;border-radius:20px;cursor:pointer;font-weight:800;font-size:12px;min-width:70px}
 .tab.active{background:#00ff88;color:#000}
@@ -35,7 +36,7 @@ h2{margin:14px 0 10px}
 </head>
 <body>
 <div id="loginBox" class="lock">
-<div class="logo" style="font-size:34px">BANKERS<span>CODE</span> ADMIN</div>
+<div class="logo" style="font-size:34px">BANKERS<span>AI</span> ADMIN</div>
 <div style="height:20px"></div>
 <input type="password" id="pass" placeholder="Enter Admin Password">
 <p id="loginError" style="color:#ff6b8a;font-weight:800;font-size:13px;min-height:18px"></p>
@@ -43,7 +44,12 @@ h2{margin:14px 0 10px}
 <button onclick="forgotPass()" style="background:none;border:none;color:#00ff88;margin-top:14px;text-decoration:underline;font-size:14px">Forgot Password?</button>
 </div>
 <div id="adminBox" style="display:none">
-<header><div class="logo">BANKERS<span>CODE</span> ADMIN</div><button onclick="logout()" style="background:#ff0040;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-weight:800">Logout</button></header>
+<header>
+<div style="display:flex;align-items:center">
+<div class="backArrow" onclick="goBack()">←</div>
+<div class="logo">BANKERS<span>AI</span><br>ADMIN</div>
+</div>
+</header>
 <div class="tabs">
 <div class="tab active" id="t1" onclick="showPage(1)">📝 POST GAMES</div>
 <div class="tab" id="t2" onclick="showPage(2)">📋 TICKETS</div>
@@ -65,11 +71,15 @@ h2{margin:14px 0 10px}
 <p style="font-size:13px;background:#fff3cd;color:#111;padding:10px;border-radius:10px">One approval = One view. Once person leave, proof turn USED.</p>
 <div id="proofList" style="margin-top:12px"></div>
 </div>
+<div style="padding:24px 16px 10px">
+<button class="btn btnRed" onclick="logout()">Logout</button>
+</div>
 </div>
 <script>
 const JSONBIN_MASTER_KEY = "$2a$10$TSnKFffQmoYaJLu1id3SHeY/3sOXgwwsnuOocwGecHw8uAu5NfTEq";
 const BIN_ID = "6b3596b627a63f3294e44c1d";
 let DATA={games:[],proofs:[],announcement:""};
+let currentPage=1;
 async function loadData(){
   let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':JSONBIN_MASTER_KEY,'X-Bin-Meta':'false'}});
   let j=await r.json();DATA=j.record||j;if(!DATA.games)DATA.games=[];if(!DATA.proofs)DATA.proofs=[];games=DATA.games;renderList();renderProofs();
@@ -88,12 +98,24 @@ const CATS=[
 let formsByCat={};
 async function login(){
   let v=document.getElementById('pass').value.trim().toLowerCase();
-  if(v===ADMIN_PASSWORD){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';buildCatList();await loadData();}
+  if(v===ADMIN_PASSWORD){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';buildCatList();showPage(1);history.pushState({admin:true},'');await loadData();}
   else document.getElementById('loginError').innerText='❌ Wrong password. Try again.';
 }
 function forgotPass(){let m=prompt('Forgot Password?\n\nType your MoMo number:');if(m===null)return;m=m.replace(/\s/g,'');if(m==='0540867133'||m==='233540867133')alert('Your password be:\n\nbankers123');else alert('That number no match.');}
-function logout(){location.reload();}
-function showPage(n){[1,2,3].forEach(i=>{document.getElementById('p'+i).classList.toggle('active',i===n);document.getElementById('t'+i).classList.toggle('active',i===n);});if(n!==1)loadData();}
+function logout(){document.getElementById('adminBox').style.display='none';document.getElementById('loginBox').style.display='block';document.getElementById('pass').value='';window.scrollTo(0,0);}
+function goBack(){
+  let openCat=document.querySelector('.catBody.open');
+  if(openCat){openCat.classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});return;}
+  if(currentPage!==1){showPage(1);window.scrollTo({top:0,behavior:'smooth'});return;}
+  logout();
+}
+window.addEventListener('popstate',function(){
+  if(document.getElementById('adminBox').style.display!=='none'){
+    goBack();
+    if(document.getElementById('adminBox').style.display!=='none')history.pushState({admin:true},'');
+  }
+});
+function showPage(n){currentPage=n;[1,2,3].forEach(i=>{document.getElementById('p'+i).classList.toggle('active',i===n);document.getElementById('t'+i).classList.toggle('active',i===n);});if(n!==1)loadData();}
 function slug(c){return c.replace(/[^a-zA-Z0-9]/g,'_');}
 function buildCatList(){
   let html=`<p style="font-size:14px;font-weight:900;margin:6px 0 10px">✅ FREE</p>`;
@@ -124,7 +146,7 @@ function buildCatList(){
   });
   document.getElementById('catList').innerHTML=html;
 }
-function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.classList.contains('open');document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));if(!o){b.classList.add('open');if(!formsByCat[n])setGameCount(n,5,null);b.scrollIntoView({behavior:'smooth'});}}
+function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.classList.contains('open');document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));if(!o){b.classList.add('open');history.pushState({admin:true},'');if(!formsByCat[n])setGameCount(n,5,null);b.scrollIntoView({behavior:'smooth'});}}
 function setGameCount(n,c,btn){let s=slug(n);if(btn){document.getElementById('body_'+s).querySelectorAll('.numBtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}let el=document.getElementById('forms_'+s);el.innerHTML='';formsByCat[n]=0;for(let i=0;i<c;i++)addGameForm(n);updateTotalPreview(n);}
 function setCustomCount(n){let c=parseInt(document.getElementById('custom_'+slug(n)).value);if(!c){alert('Type number');return}setGameCount(n,c,null);}
 function addGameForm(n){let s=slug(n);let c=document.getElementById('forms_'+s);let idx=c.querySelectorAll('.gameForm').length+1;let d=document.createElement('div');d.className='gameForm';
