@@ -35,15 +35,20 @@ h2{margin:14px 0 10px}
 .editBtn{background:#FFD700;color:#000;border:none;padding:6px 12px;border-radius:8px;font-weight:900;cursor:pointer}
 .delBtn{background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px;cursor:pointer}
 .editingBanner{background:#FFD700;color:#000;padding:10px;border-radius:10px;font-weight:900;font-size:13px;margin-bottom:10px;display:none;text-align:center}
-.gameRow{border-bottom:1px solid #eee;padding:8px 0}
-.resultBtn{border:2px solid #ddd;background:#f1f1f1;padding:6px 9px;border-radius:20px;font-size:12px;font-weight:900;cursor:pointer;margin:3px 2px 0 0}
+.gameRow{border-bottom:1px solid #eee;padding:10px 0}
+.resultBtn{border:2px solid #ddd;background:#f1f1f1;padding:8px 12px;border-radius:20px;font-size:13px;font-weight:900;cursor:pointer;margin:4px 2px 0 0}
 .resultBtn.wonActive{background:#00c853;color:#fff;border-color:#00c853}
 .resultBtn.lostActive{background:#ff0040;color:#fff;border-color:#ff0040}
 .resultBtn.pendingActive{background:#FFD700;color:#000;border-color:#FFD700}
 .histWon{color:#00c853;font-weight:900}.histLost{color:#ff0040;font-weight:900}.histPending{color:#B8860B;font-weight:900}
 .statBox{background:#1e0047;border-radius:12px;padding:14px;text-align:center;margin-bottom:12px;font-weight:900}
 .dateBadge{display:inline-block;background:#fff;color:#111;padding:8px 16px;border-radius:10px;font-weight:900;font-size:16px;margin:14px 0 10px}
-.dateBadgeCard{display:inline-block;background:#0f0026;color:#fff;padding:5px 10px;border-radius:8px;font-weight:900;font-size:13px;margin-bottom:8px}
+.historyForm{display:none;background:#fff3cd;border:2px solid #FFD700;border-radius:12px;padding:12px;margin-top:10px}
+.historyForm.open{display:block}
+.historyForm label{color:#111;font-weight:900;opacity:1}
+.historyForm input{border:1px solid #ccc}
+.addHistBtn{background:#00c853;color:#fff;border:none;padding:13px;border-radius:12px;font-weight:900;width:100%;cursor:pointer}
+.addHistBtn.lost{background:#ff0040}
 </style>
 </head>
 <body>
@@ -76,7 +81,7 @@ h2{margin:14px 0 10px}
 <div id="p2" class="page">
 <h2>All Tickets You Post — In Order</h2>
 <div style="margin-bottom:12px"><label>📢 Announcement</label><input id="announce" placeholder="e.g Today's games are out!"><button class="btn btnWhite" onclick="saveAnnounce()">📢 Update Announcement</button></div>
-<p style="font-size:13px;background:#1e0047;padding:10px;border-radius:10px;margin-bottom:12px">After each game play, tick am ✅ WON or ❌ LOST for that game. E go save for History, e no go lost.</p>
+<p style="font-size:13px;background:#1e0047;padding:10px;border-radius:10px;margin-bottom:12px;line-height:1.6">When game don play:<br>1. Press <b>✅ WON</b> or <b>❌ LOST</b><br>2. Enter <b>Date</b> and <b>Time</b> wey game play<br>3. Press <b>ADD TO HISTORY</b></p>
 <div id="list"></div>
 <button class="btn btnRed" onclick="clearAll()">🗑️ Delete ALL Tickets</button>
 </div>
@@ -87,7 +92,7 @@ h2{margin:14px 0 10px}
 </div>
 <div id="p4" class="page">
 <h2>[STRIPPED 3 bytes] History — Won / Lost</h2>
-<p style="font-size:13px;background:#1e0047;padding:10px;border-radius:10px;margin-bottom:12px">History dey keep everything you tick, with the date of the game played. Even if you delete ticket for TICKETS, e still dey here.</p>
+<p style="font-size:13px;background:#1e0047;padding:10px;border-radius:10px;margin-bottom:12px">History with date and time wey Admin enter when e tick WON / LOST.</p>
 <div id="historyStats"></div>
 <div id="historyList"></div>
 <button class="btn btnRed" onclick="clearHistory()">🗑️ Clear History Only</button>
@@ -101,17 +106,14 @@ const JSONBIN_MASTER_KEY = "$2a$10$TSnKFffQmoYaJLu1id3SHeY/3sOXgwwsnuOocwGecHw8u
 const BIN_ID = "6b3596b627a63f3294e44c1d";
 let DATA={games:[],proofs:[],announcement:"",history:[]};
 let currentPage=1;
+let selectedResult={}; // gi -> 'won' or 'lost'
 function todayISO(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function nowTime(){let d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function formatGameDate(iso){
   if(!iso)return '';
   if(iso.includes('.'))return iso;
   let p=iso.split('-');if(p.length!==3)return iso;
   return p[2]+'.'+p[1]+'.'+p[0];
-}
-function isoFromGameDate(g){
-  if(g.gameDateISO)return g.gameDateISO;
-  if(g.gameDate&&g.gameDate.includes('.')){let p=g.gameDate.split('.');return p[2]+'-'+p[1]+'-'+p[0];}
-  return todayISO();
 }
 async function loadData(){
   let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':JSONBIN_MASTER_KEY,'X-Bin-Meta':'false'}});
@@ -160,7 +162,6 @@ function buildCatList(){
     <div class="catBody" id="body_${s}">
       <div class="editingBanner" id="editing_${s}">✏️ EDITING THIS TICKET — Press UPDATE TICKET to save changes</div>
       <p style="font-size:13px;background:#0f0026;padding:10px;border-radius:10px;margin-bottom:10px">Posting for: <b style="color:#00ff88">${cat.name}</b> — ONLY inside ${cat.name}.</p>
-      <label>📅 Date of the Game Played</label><input type="date" id="date_${s}" value="${todayISO()}" style="border:3px solid #FFD700;font-weight:900">
       <label>Day</label><select id="day_${s}"><option value="today">TODAY</option><option value="tomorrow">TOMORROW</option></select>
       <label style="color:#00ff88;font-weight:900">🎫 ONE BOOKING CODE FOR THIS ${cat.name.toUpperCase()} TICKET 👇</label>
       <input id="code_${s}" placeholder="e.g 8K2P4T" style="border:3px solid #00ff88">
@@ -187,44 +188,35 @@ function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.cla
 function setGameCount(n,c,btn){let s=slug(n);if(btn){document.getElementById('body_'+s).querySelectorAll('.numBtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}let el=document.getElementById('forms_'+s);el.innerHTML='';formsByCat[n]=0;for(let i=0;i<c;i++)addGameForm(n);updateTotalPreview(n);}
 function setCustomCount(n){let c=parseInt(document.getElementById('custom_'+slug(n)).value);if(!c){alert('Type number');return}setGameCount(n,c,null);}
 function addGameForm(n){let s=slug(n);let c=document.getElementById('forms_'+s);let idx=c.querySelectorAll('.gameForm').length+1;let d=document.createElement('div');d.className='gameForm';
-d.innerHTML=`<b>⚽ GAME ${idx} — ${n}</b><button onclick="this.parentElement.remove();renumber('${n}');updateTotalPreview('${n}')" style="float:right;background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">✖ Remove</button><div style="margin-top:12px"><label>Time</label><input class="gTime" placeholder="15:00"><label>League</label><input class="gLeague"><label>Home Team</label><input class="gHome" placeholder="Kotoko"><label>Away Team</label><input class="gAway" placeholder="Hearts"><label>Pick</label><input class="gPick"><label style="color:#B8860B;font-weight:900">📊 ODDS FOR THIS GAME</label><input class="gOdd" type="number" step="0.01" placeholder="e.g 1.35" style="border:3px solid #FFD700" oninput="updateTotalPreview('${n}')"><label>Result (if game don play)</label><select class="gResult"><option value="pending">⏳ PENDING</option><option value="won">✅ WON</option><option value="lost">❌ LOST</option></select><label>Note</label><input class="gNote"></div>`;
+d.innerHTML=`<b>⚽ GAME ${idx} — ${n}</b><button onclick="this.parentElement.remove();renumber('${n}');updateTotalPreview('${n}')" style="float:right;background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">✖ Remove</button><div style="margin-top:12px"><label>Time</label><input class="gTime" placeholder="15:00"><label>League</label><input class="gLeague"><label>Home Team</label><input class="gHome" placeholder="Kotoko"><label>Away Team</label><input class="gAway" placeholder="Hearts"><label>Pick</label><input class="gPick"><label style="color:#B8860B;font-weight:900">📊 ODDS FOR THIS GAME</label><input class="gOdd" type="number" step="0.01" placeholder="e.g 1.35" style="border:3px solid #FFD700" oninput="updateTotalPreview('${n}')"><label>Note</label><input class="gNote"></div>`;
 c.appendChild(d);renumber(n);updateTotalPreview(n);}
 function renumber(n){let s=slug(n);let f=document.querySelectorAll('#forms_'+s+' .gameForm');f.forEach((el,i)=>el.querySelector('b').innerText='⚽ GAME '+(i+1)+' — '+n);document.getElementById('count_'+s).innerText='You go post '+f.length+' games for '+n+' with ONE code';}
 function updateTotalPreview(n){let s=slug(n);let odds=[];document.querySelectorAll('#forms_'+s+' .gOdd').forEach(i=>{let o=parseFloat(i.value);if(o>0)odds.push(o);});let t=1;odds.forEach(o=>t*=o);document.getElementById('total_'+s).innerHTML=odds.length?'🔥 TOTAL COMBINED ODDS: '+t.toFixed(2):'🔥 TOTAL COMBINED ODDS: 0.00';}
-function ticketKey(g){return g.cat+'|'+g.day+'|'+g.code+'|'+(g.gameDate||'');}
+function ticketKey(g){return g.cat+'|'+g.day+'|'+g.code;}
 async function postTicket(n){
   let s=slug(n),day=document.getElementById('day_'+s).value,code=document.getElementById('code_'+s).value.trim();
-  let gameDateISO=document.getElementById('date_'+s).value||todayISO();
-  let gameDate=formatGameDate(gameDateISO);
   if(!code){alert('Put ONE booking code first!');return}
   let forms=document.querySelectorAll('#forms_'+s+' .gameForm');let toPost=[],total=1;
-  for(let f of forms){let g={cat:n,day,gameDate,gameDateISO,time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,code,note:f.querySelector('.gNote').value,result:f.querySelector('.gResult')?f.querySelector('.gResult').value:'pending'};if(!g.home||!g.away||!g.odd){alert('Fill Home, Away and ODDS!');return}total*=parseFloat(g.odd);toPost.push(g);}
+  for(let f of forms){let g={cat:n,day,time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,code,note:f.querySelector('.gNote').value,result:'pending'};if(!g.home||!g.away||!g.odd){alert('Fill Home, Away and ODDS!');return}total*=parseFloat(g.odd);toPost.push(g);}
   await loadData();
-  if(editingTicketKey){
-    games=games.filter(g=>ticketKey(g)!==editingTicketKey);
-  }
+  if(editingTicketKey){games=games.filter(g=>ticketKey(g)!==editingTicketKey);}
   games.push(...toPost);
   if(await saveData()){
-    if(editingTicketKey){alert('✅ '+n+' Ticket Updated!\n📅 '+gameDate+'\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);}
-    else{alert('✅ '+n+' Ticket Posted!\n📅 '+gameDate+'\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);}
+    alert((editingTicketKey?'✅ '+n+' Ticket Updated!':'✅ '+n+' Ticket Posted!')+'\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);
     editingTicketKey=null;
-    document.getElementById('code_'+s).value='';document.getElementById('date_'+s).value=todayISO();document.getElementById('forms_'+s).innerHTML='';formsByCat[n]=0;
+    document.getElementById('code_'+s).value='';document.getElementById('forms_'+s).innerHTML='';formsByCat[n]=0;
     document.getElementById('editing_'+s).style.display='none';
     document.getElementById('cancelEdit_'+s).style.display='none';
     document.getElementById('postBtn_'+s).innerText='✅ POST '+n.toUpperCase()+' TICKET';
     setGameCount(n,5,null);
-  }
-  else alert('❌ E no post. Check internet.');
+  } else alert('❌ E no post. Check internet.');
 }
 function cancelEdit(n){
-  let s=slug(n);
-  editingTicketKey=null;
+  let s=slug(n);editingTicketKey=null;
   document.getElementById('editing_'+s).style.display='none';
   document.getElementById('cancelEdit_'+s).style.display='none';
   document.getElementById('postBtn_'+s).innerText='✅ POST '+n.toUpperCase()+' TICKET';
-  document.getElementById('code_'+s).value='';
-  document.getElementById('date_'+s).value=todayISO();
-  setGameCount(n,5,null);
+  document.getElementById('code_'+s).value='';setGameCount(n,5,null);
 }
 async function saveAnnounce(){await loadData();DATA.announcement=document.getElementById('announce').value;if(await saveData())alert('Announcement Updated!');}
 function resultLabel(r){if(r==='won')return '✅ WON';if(r==='lost')return '❌ LOST';return '⏳ PENDING';}
@@ -232,41 +224,79 @@ function resultClass(r){if(r==='won')return 'histWon';if(r==='lost')return 'hist
 function renderList(){
   let groups={};games.forEach(g=>{let k=ticketKey(g);if(!groups[k])groups[k]=[];groups[k].push(g);});let html='';
   CATS.forEach(co=>{Object.entries(groups).forEach(([key,gs])=>{if(gs[0].cat!==co.name)return;let t=1;gs.forEach(g=>t*=parseFloat(g.odd)||1);
-  html+=`<div class="card"><span class="dateBadgeCard">📅 ${gs[0].gameDate||formatGameDate(todayISO())}</span><br><b>🎫 ${gs[0].cat} - ${gs[0].day.toUpperCase()} — ${gs.length} Games</b><br>`;
+  html+=`<div class="card"><b>🎫 ${gs[0].cat} - ${gs[0].day.toUpperCase()} — ${gs.length} Games</b><br>`;
   gs.forEach(g=>{
     let gi=games.indexOf(g);let r=g.result||'pending';
-    html+=`<div class="gameRow">• ${g.home} vs ${g.away} — ${g.pick} — Odds: ${g.odd} — <span class="${resultClass(r)}">${resultLabel(r)}</span><br>
-    <button class="resultBtn ${r==='won'?'wonActive':''}" onclick="setResult(${gi},'won')">✅ WON</button>
-    <button class="resultBtn ${r==='lost'?'lostActive':''}" onclick="setResult(${gi},'lost')">❌ LOST</button>
-    <button class="resultBtn ${r==='pending'?'pendingActive':''}" onclick="setResult(${gi},'pending')">⏳ PENDING</button></div>`;
+    html+=`<div class="gameRow">• ${g.home} vs ${g.away} — ${g.pick} — Odds: ${g.odd} — <span class="${resultClass(r)}">${resultLabel(r)}</span>
+    ${g.historyDate?`<br><small>📅 ${g.historyDate} ⏰ ${g.historyTime||''}</small>`:''}
+    <br>
+    <button class="resultBtn ${r==='won'?'wonActive':''}" onclick="chooseResult(${gi},'won')">✅ WON</button>
+    <button class="resultBtn ${r==='lost'?'lostActive':''}" onclick="chooseResult(${gi},'lost')">❌ LOST</button>
+    <button class="resultBtn ${r==='pending'?'pendingActive':''}" onclick="setPending(${gi})">⏳ PENDING</button>
+    <div class="historyForm" id="histForm_${gi}">
+      <b id="histTitle_${gi}" style="color:#111"></b>
+      <div style="height:10px"></div>
+      <label>📅 Date Game Played</label>
+      <input type="date" id="histDate_${gi}" value="${todayISO()}">
+      <label>⏰ Time Game Played</label>
+      <input type="time" id="histTime_${gi}" value="${g.time||nowTime()}">
+      <button class="addHistBtn" id="addHistBtn_${gi}" onclick="addToHistory(${gi})">➕ ADD TO HISTORY</button>
+      <button onclick="document.getElementById('histForm_${gi}').classList.remove('open')" style="background:none;border:none;width:100%;padding:10px;font-weight:900;color:#111">Cancel</button>
+    </div>
+    </div>`;
   });
   html+=`<b>🔥 TOTAL ODDS: ${t.toFixed(2)}</b><div class="codeBox"><span>ONE CODE: ${gs[0].code}</span><div style="display:flex;gap:8px"><button class="editBtn" onclick="editTicket('${key}')">✏️ EDIT</button><button class="delBtn" onclick="delTicket('${key}')">DELETE</button></div></div></div>`;});});
   document.getElementById('list').innerHTML=html||'<p>No tickets yet</p>';
 }
-async function setResult(gi,result){
+function chooseResult(gi,result){
+  selectedResult[gi]=result;
+  document.querySelectorAll('.historyForm').forEach(x=>x.classList.remove('open'));
+  let form=document.getElementById('histForm_'+gi);
+  form.classList.add('open');
+  document.getElementById('histTitle_'+gi).innerText=(result==='won'?'✅ WON — Enter Date + Time, then Add to History':'❌ LOST — Enter Date + Time, then Add to History');
+  let btn=document.getElementById('addHistBtn_'+gi);
+  btn.innerText=(result==='won'?'✅ ADD WON TO HISTORY':'❌ ADD LOST TO HISTORY');
+  btn.className='addHistBtn'+(result==='lost'?' lost':'');
+  form.scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function addToHistory(gi){
+  let result=selectedResult[gi];
+  if(!result){alert('Press WON or LOST first');return;}
+  let dateISO=document.getElementById('histDate_'+gi).value;
+  let timeVal=document.getElementById('histTime_'+gi).value;
+  if(!dateISO){alert('Enter date game played');return;}
+  if(!timeVal){alert('Enter time game played');return;}
+  let historyDate=formatGameDate(dateISO);
+  let historyTime=timeVal;
   await loadData();
-  if(!games[gi])return;
+  if(!games[gi]){alert('Game no found, reload');return;}
   games[gi].result=result;
-  games[gi].resultDate=new Date().toLocaleString();
-  if(!games[gi].gameDate){games[gi].gameDateISO=todayISO();games[gi].gameDate=formatGameDate(todayISO());}
-  let h={...games[gi],historyId:(games[gi].cat+'|'+games[gi].day+'|'+games[gi].code+'|'+games[gi].gameDate+'|'+games[gi].home+'-'+games[gi].away+'-'+games[gi].pick),updated:new Date().toLocaleString()};
+  games[gi].historyDate=historyDate;
+  games[gi].historyDateISO=dateISO;
+  games[gi].historyTime=historyTime;
+  let h={...games[gi],historyId:(games[gi].cat+'|'+games[gi].code+'|'+historyDate+'|'+historyTime+'|'+games[gi].home+'-'+games[gi].away+'-'+games[gi].pick),updated:new Date().toLocaleString()};
   let ex=DATA.history.findIndex(x=>x.historyId===h.historyId);
   if(ex>=0)DATA.history[ex]=h; else DATA.history.push(h);
+  if(await saveData()){
+    alert((result==='won'?'✅ WON':'❌ LOST')+' added to History!\n📅 '+historyDate+' ⏰ '+historyTime);
+    renderList();renderHistory();
+  } else alert('❌ E no save. Check internet.');
+}
+async function setPending(gi){
+  await loadData();if(!games[gi])return;
+  games[gi].result='pending';delete games[gi].historyDate;delete games[gi].historyDateISO;delete games[gi].historyTime;
   if(await saveData()){renderList();renderHistory();}
 }
 function editTicket(key){
   let ticketGames=games.filter(g=>ticketKey(g)===key);
   if(!ticketGames.length){alert('Ticket no found');return;}
-  let catName=ticketGames[0].cat, day=ticketGames[0].day, code=ticketGames[0].code;
-  editingTicketKey=key;
-  showPage(1);
-  let s=slug(catName);
-  let body=document.getElementById('body_'+s);
+  let catName=ticketGames[0].cat;
+  editingTicketKey=key;showPage(1);
+  let s=slug(catName);let body=document.getElementById('body_'+s);
   document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));
   body.classList.add('open');
-  document.getElementById('day_'+s).value=day;
-  document.getElementById('code_'+s).value=code;
-  document.getElementById('date_'+s).value=isoFromGameDate(ticketGames[0]);
+  document.getElementById('day_'+s).value=ticketGames[0].day;
+  document.getElementById('code_'+s).value=ticketGames[0].code;
   setGameCount(catName, ticketGames.length, null);
   let forms=document.querySelectorAll('#forms_'+s+' .gameForm');
   ticketGames.forEach((g,i)=>{
@@ -277,7 +307,6 @@ function editTicket(key){
     forms[i].querySelector('.gAway').value=g.away||'';
     forms[i].querySelector('.gPick').value=g.pick||'';
     forms[i].querySelector('.gOdd').value=g.odd||'';
-    if(forms[i].querySelector('.gResult'))forms[i].querySelector('.gResult').value=g.result||'pending';
     forms[i].querySelector('.gNote').value=g.note||'';
   });
   updateTotalPreview(catName);
@@ -287,37 +316,31 @@ function editTicket(key){
   body.scrollIntoView({behavior:'smooth'});
 }
 async function delTicket(key){
-  if(!confirm('Delete this ticket? E go still remain for HISTORY.'))return;
-  await loadData();
-  let toDelete=games.filter(g=>ticketKey(g)===key);
-  toDelete.forEach(g=>{
-    let h={...g,historyId:(g.cat+'|'+g.day+'|'+g.code+'|'+(g.gameDate||'')+'|'+g.home+'-'+g.away+'-'+g.pick),updated:new Date().toLocaleString()};
-    if(!DATA.history.find(x=>x.historyId===h.historyId))DATA.history.push(h);
-  });
-  games=games.filter(g=>ticketKey(g)!==key);await saveData();renderList();renderHistory();
+  if(!confirm('Delete this ticket? History go still remain.'))return;
+  await loadData();games=games.filter(g=>ticketKey(g)!==key);await saveData();renderList();renderHistory();
 }
-async function clearAll(){if(!confirm('Delete ALL Tickets? History go still remain.'))return;await loadData();games.forEach(g=>{let h={...g,historyId:(g.cat+'|'+g.day+'|'+g.code+'|'+(g.gameDate||'')+'|'+g.home+'-'+g.away+'-'+g.pick),updated:new Date().toLocaleString()};if(!DATA.history.find(x=>x.historyId===h.historyId))DATA.history.push(h);});games=[];await saveData();renderList();renderHistory();}
+async function clearAll(){if(!confirm('Delete ALL Tickets? History go still remain.'))return;await loadData();games=[];await saveData();renderList();renderHistory();}
 function renderHistory(){
   let h=DATA.history||[];
-  let won=h.filter(x=>x.result==='won').length, lost=h.filter(x=>x.result==='lost').length, pend=h.filter(x=>!x.result||x.result==='pending').length;
-  document.getElementById('historyStats').innerHTML=`<div class="statBox">✅ WON: ${won} &nbsp; | &nbsp; ❌ LOST: ${lost} &nbsp; | &nbsp; ⏳ PENDING: ${pend} &nbsp; | &nbsp; TOTAL: ${h.length}</div>`;
-  // Group by game date, newest date first, like the photo: 📅 30.12.2026
+  let won=h.filter(x=>x.result==='won').length, lost=h.filter(x=>x.result==='lost').length;
+  document.getElementById('historyStats').innerHTML=`<div class="statBox">✅ WON: ${won} &nbsp; | &nbsp; ❌ LOST: ${lost} &nbsp; | &nbsp; TOTAL: ${h.length}</div>`;
   let byDate={};
-  h.forEach(x=>{let d=x.gameDate||formatGameDate(todayISO());if(!byDate[d])byDate[d]=[];byDate[d].push(x);});
+  h.forEach(x=>{let d=x.historyDate||x.gameDate||'No Date';if(!byDate[d])byDate[d]=[];byDate[d].push(x);});
   let dates=Object.keys(byDate).sort((a,b)=>{
     let pa=a.split('.'),pb=b.split('.');
+    if(pa.length!==3||pb.length!==3)return 0;
     return new Date(pb[2],pb[1]-1,pb[0])-new Date(pa[2],pa[1]-1,pa[0]);
   });
   let html='';
   dates.forEach(d=>{
     html+=`<div><span class="dateBadge">📅 ${d}</span></div>`;
-    [...byDate[d]].reverse().forEach(x=>{
-      html+=`<div class="card"><b>${x.cat} - ${x.day?x.day.toUpperCase():''}</b><br>${x.time?x.time+' — ':''}${x.home} vs ${x.away}<br>${x.league?x.league+'<br>':''}${x.pick} — Odds: ${x.odd} — <span class="${resultClass(x.result||'pending')}">${resultLabel(x.result||'pending')}</span><br><small>📅 ${d} | Code: ${x.code}</small></div>`;
+    [...byDate[d]].sort((a,b)=>(b.historyTime||'').localeCompare(a.historyTime||'')).forEach(x=>{
+      html+=`<div class="card"><b>⏰ ${x.historyTime||x.time||''} — ${x.cat}</b><br>${x.home} vs ${x.away}<br>${x.league?x.league+'<br>':''}${x.pick} — Odds: ${x.odd} — <span class="${resultClass(x.result||'pending')}">${resultLabel(x.result||'pending')}</span><br><small>📅 ${d} ⏰ ${x.historyTime||''} | Code: ${x.code}</small></div>`;
     });
   });
-  document.getElementById('historyList').innerHTML=html||'<p>No history yet. Tick WON / LOST for games, e go appear here.</p>';
+  document.getElementById('historyList').innerHTML=html||'<p>No history yet. Press WON / LOST, enter date + time, press ADD TO HISTORY.</p>';
 }
-async function clearHistory(){if(!confirm('Clear HISTORY only? Tickets no go delete.'))return;await loadData();DATA.history=[];await saveData();renderHistory();}
+async function clearHistory(){if(!confirm('Clear HISTORY only?'))return;await loadData();DATA.history=[];await saveData();renderHistory();}
 function renderProofs(){
   let html='';[...DATA.proofs].reverse().forEach(p=>{
   html+=`<div class="card"><b>${p.name} - ${p.phone}</b><br>${p.plan} | GHS ${p.amount}<br>Trans ID: <b>${p.transId}</b><br>${p.date} | <b>${p.status}</b><br><img src="${p.screenshot}" style="width:100%;border-radius:10px;margin:10px 0">${p.status==='PENDING'?`<button class="btn" onclick="approveProof('${p.myKey}')">✅ APPROVE</button><button class="btn btnRed" onclick="rejectProof('${p.myKey}')">❌ REJECT</button>`:''}</div>`;});
