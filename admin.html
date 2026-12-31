@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BANKERS CODE - ADMIN</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:#0f0026;color:#fff;padding-bottom:40px}
+header{padding:16px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:24px;font-weight:900}.logo span{color:#00ff88}
+.tabs{display:flex;gap:8px;padding:0 16px;margin:10px 0;flex-wrap:wrap}
+.tab{flex:1;text-align:center;padding:12px;background:#2a0066;border-radius:20px;cursor:pointer;font-weight:800;font-size:12px;min-width:70px}
+.tab.active{background:#00ff88;color:#000}
+.page{display:none;padding:0 16px}.page.active{display:block}
+input,select{width:100%;padding:13px;border-radius:10px;border:none;margin-bottom:10px;font-size:15px}
+label{font-size:13px;opacity:.8}
+.btn{background:#00ff88;color:#000;border:none;padding:15px;border-radius:20px;font-weight:900;width:100%;cursor:pointer;margin-top:6px}
+.btnRed{background:#ff0040;color:#fff}.btnWhite{background:#fff;color:#111}.btnBlue{background:#0099ff;color:#fff}
+.numBtn{flex:1;padding:13px;border:none;border-radius:14px;font-weight:900;font-size:15px;background:#2a0066;color:#fff;cursor:pointer}
+.numBtn.active{background:#00ff88;color:#000}
+.card{background:#fff;color:#111;border-radius:12px;padding:14px;margin-bottom:10px}
+.gameForm{background:#fff;color:#111;border-radius:14px;padding:14px;margin-bottom:12px;border-left:6px solid #00ff88}
+.codeBox{background:#111;color:#00ff88;border-radius:8px;padding:10px;margin-top:8px;font-weight:900;display:flex;justify-content:space-between}
+.totalPreview{background:#FFD700;color:#000;border-radius:12px;padding:14px;margin:12px 0;text-align:center;font-weight:900}
+h2{margin:14px 0 10px}
+.lock{max-width:400px;margin:100px auto;padding:0 20px;text-align:center}
+.catHead{background:#fff;color:#111;border-radius:14px;padding:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:900;font-size:16px}
+.catHead.vipHead{background:#ff0040;color:#fff}
+.catHead small{display:block;font-weight:400;font-size:11px;opacity:.7}
+.catBody{display:none;background:#1e0047;border-radius:0 0 14px 14px;padding:14px;margin:-10px 0 12px 0}
+.catBody.open{display:block}
+.badge{font-size:11px;padding:4px 8px;border-radius:20px;background:#00ff88;color:#000}
+.badge.vipBadge{background:#fff;color:#ff0040}
+</style>
+</head>
+<body>
+<div id="loginBox" class="lock">
+<div class="logo" style="font-size:34px">BANKERS<span>CODE</span> ADMIN</div>
+<div style="height:20px"></div>
+<input type="password" id="pass" placeholder="Enter Admin Password">
+<p id="loginError" style="color:#ff6b8a;font-weight:800;font-size:13px;min-height:18px"></p>
+<button class="btn" onclick="login()">🔓 Login</button>
+<button onclick="forgotPass()" style="background:none;border:none;color:#00ff88;margin-top:14px;text-decoration:underline;font-size:14px">Forgot Password?</button>
+</div>
+<div id="adminBox" style="display:none">
+<header><div class="logo">BANKERS<span>CODE</span> ADMIN</div><button onclick="logout()" style="background:#ff0040;color:#fff;border:none;padding:8px 12px;border-radius:20px;font-weight:800">Logout</button></header>
+<div class="tabs">
+<div class="tab active" id="t1" onclick="showPage(1)">📝 POST GAMES</div>
+<div class="tab" id="t2" onclick="showPage(2)">📋 TICKETS</div>
+<div class="tab" id="t3" onclick="showPage(3)">📤 PROOFS</div>
+</div>
+<div id="p1" class="page active">
+<h2>Post Games — Each Category Get Its Own Place</h2>
+<p style="font-size:13px;background:#1e0047;padding:12px;border-radius:10px;margin-bottom:12px;line-height:1.6">VIP for VIP, Basketball for Basketball, Free for Free — press the category, post inside am only.<br>Each ticket: All games combine → ONE Total Odds → ONE Booking Code.</p>
+<div id="catList"></div>
+</div>
+<div id="p2" class="page">
+<h2>All Tickets You Post — In Order</h2>
+<div style="margin-bottom:12px"><label>📢 Announcement</label><input id="announce" placeholder="e.g Today's games are out!"><button class="btn btnWhite" onclick="saveAnnounce()">📢 Update Announcement</button></div>
+<div id="list"></div>
+<button class="btn btnRed" onclick="clearAll()">🗑️ Delete ALL Tickets</button>
+</div>
+<div id="p3" class="page">
+<h2>📤 Payment Proofs - Pay Per View</h2>
+<p style="font-size:13px;background:#fff3cd;color:#111;padding:10px;border-radius:10px">One approval = One view. Once person leave, proof turn USED.</p>
+<div id="proofList" style="margin-top:12px"></div>
+</div>
+</div>
+<script>
+const JSONBIN_MASTER_KEY = "$2a$10$TSnKFffQmoYaJLu1id3SHeY/3sOXgwwsnuOocwGecHw8uAu5NfTEq";
+const BIN_ID = "6b3596b627a63f3294e44c1d";
+let DATA={games:[],proofs:[],announcement:""};
+async function loadData(){
+  let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':JSONBIN_MASTER_KEY,'X-Bin-Meta':'false'}});
+  let j=await r.json();DATA=j.record||j;if(!DATA.games)DATA.games=[];if(!DATA.proofs)DATA.proofs=[];games=DATA.games;renderList();renderProofs();
+}
+async function saveData(){
+  DATA.games=games;
+  let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':JSONBIN_MASTER_KEY},body:JSON.stringify(DATA)});
+  return r.ok;
+}
+const ADMIN_PASSWORD="bankers123";let games=[];
+const CATS=[
+{name:"Daily Sure Tips",icon:"📅",vip:false},{name:"Football Tips",icon:"⚽",vip:false},{name:"Over-Under",icon:"⚽",vip:false},{name:"Single Tips",icon:"🎫",vip:false},
+{name:"Daily 20+ Odds",icon:"📅",vip:false},{name:"Bonus-Surprise",icon:"🎁",vip:false},{name:"Basketball",icon:"🏀",vip:false},{name:"Tennis",icon:"🎾",vip:false},
+{name:"Correct Score VIP",icon:"🎯",vip:true},{name:"HT-FT VIP",icon:"⏱️",vip:true},{name:"Multi 50+ Odds VIP",icon:"📅",vip:true},{name:"Multi 10+ Odds VIP",icon:"📅",vip:true},
+{name:"Special VIP",icon:"🏅",vip:true},{name:"Fixed VIP",icon:"🔀",vip:true},{name:"Mixed VIP",icon:"📊",vip:true},{name:"Single VIP",icon:"🎫",vip:true}];
+let formsByCat={};
+async function login(){
+  let v=document.getElementById('pass').value.trim().toLowerCase();
+  if(v===ADMIN_PASSWORD){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';buildCatList();await loadData();}
+  else document.getElementById('loginError').innerText='❌ Wrong password. Try again.';
+}
+function forgotPass(){let m=prompt('Forgot Password?\n\nType your MoMo number:');if(m===null)return;m=m.replace(/\s/g,'');if(m==='0540867133'||m==='233540867133')alert('Your password be:\n\nbankers123');else alert('That number no match.');}
+function logout(){location.reload();}
+function showPage(n){[1,2,3].forEach(i=>{document.getElementById('p'+i).classList.toggle('active',i===n);document.getElementById('t'+i).classList.toggle('active',i===n);});if(n!==1)loadData();}
+function slug(c){return c.replace(/[^a-zA-Z0-9]/g,'_');}
+function buildCatList(){
+  let html=`<p style="font-size:14px;font-weight:900;margin:6px 0 10px">✅ FREE</p>`;
+  CATS.forEach(cat=>{
+    if(cat.name==="Correct Score VIP")html+=`<p style="font-size:14px;font-weight:900;margin:14px 0 10px;color:#ff6b8a">🔒 VIP</p>`;
+    let s=slug(cat.name);
+    html+=`<div class="catHead ${cat.vip?'vipHead':''}" onclick="toggleCat('${cat.name}')"><div>${cat.icon} ${cat.name}<small>${cat.vip?'VIP ticket - Hide until dem pay':'FREE ticket - Show for everybody'}</small></div><div><span class="badge ${cat.vip?'vipBadge':''}">${cat.vip?'VIP':'FREE'}</span> ▼</div></div>
+    <div class="catBody" id="body_${s}">
+      <p style="font-size:13px;background:#0f0026;padding:10px;border-radius:10px;margin-bottom:10px">Posting for: <b style="color:#00ff88">${cat.name}</b> — ONLY inside ${cat.name}.</p>
+      <label>Day</label><select id="day_${s}"><option value="today">TODAY</option><option value="tomorrow">TOMORROW</option></select>
+      <label style="color:#00ff88;font-weight:900">🎫 ONE BOOKING CODE FOR THIS ${cat.name.toUpperCase()} TICKET 👇</label>
+      <input id="code_${s}" placeholder="e.g 8K2P4T" style="border:3px solid #00ff88">
+      <label style="font-weight:900;color:#00ff88">🎮 HOW MANY GAMES?</label>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button class="numBtn" onclick="setGameCount('${cat.name}',1,this)">1</button>
+        <button class="numBtn" onclick="setGameCount('${cat.name}',3,this)">3</button>
+        <button class="numBtn active" onclick="setGameCount('${cat.name}',5,this)">5</button>
+        <button class="numBtn" onclick="setGameCount('${cat.name}',7,this)">7</button>
+        <button class="numBtn" onclick="setGameCount('${cat.name}',10,this)">10</button>
+      </div>
+      <div style="display:flex;gap:8px"><input id="custom_${s}" type="number" placeholder="Type any number e.g 7" style="flex:1"><button onclick="setCustomCount('${cat.name}')" style="background:#FFD700;border:none;padding:13px 18px;border-radius:10px;font-weight:900">SET NUMBER →</button></div>
+      <p id="count_${s}" style="font-size:13px;background:#00ff88;color:#000;padding:10px;border-radius:10px;font-weight:900;text-align:center;margin-bottom:10px"></p>
+      <div id="forms_${s}"></div>
+      <div class="totalPreview" id="total_${s}">🔥 TOTAL COMBINED ODDS: 0.00</div>
+      <button class="btn btnBlue" onclick="addGameForm('${cat.name}')">➕ + ADD 1 MORE GAME</button>
+      <button class="btn" onclick="postTicket('${cat.name}')" style="margin-top:12px">✅ POST ${cat.name.toUpperCase()} TICKET</button>
+    </div>`;
+  });
+  document.getElementById('catList').innerHTML=html;
+}
+function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.classList.contains('open');document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));if(!o){b.classList.add('open');if(!formsByCat[n])setGameCount(n,5,null);b.scrollIntoView({behavior:'smooth'});}}
+function setGameCount(n,c,btn){let s=slug(n);if(btn){document.getElementById('body_'+s).querySelectorAll('.numBtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}let el=document.getElementById('forms_'+s);el.innerHTML='';formsByCat[n]=0;for(let i=0;i<c;i++)addGameForm(n);updateTotalPreview(n);}
+function setCustomCount(n){let c=parseInt(document.getElementById('custom_'+slug(n)).value);if(!c){alert('Type number');return}setGameCount(n,c,null);}
+function addGameForm(n){let s=slug(n);let c=document.getElementById('forms_'+s);let idx=c.querySelectorAll('.gameForm').length+1;let d=document.createElement('div');d.className='gameForm';
+d.innerHTML=`<b>⚽ GAME ${idx} — ${n}</b><button onclick="this.parentElement.remove();renumber('${n}');updateTotalPreview('${n}')" style="float:right;background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">✖ Remove</button><div style="margin-top:12px"><label>Time</label><input class="gTime" placeholder="15:00"><label>League</label><input class="gLeague"><label>Home Team</label><input class="gHome" placeholder="Kotoko"><label>Away Team</label><input class="gAway" placeholder="Hearts"><label>Pick</label><input class="gPick"><label style="color:#B8860B;font-weight:900">📊 ODDS FOR THIS GAME</label><input class="gOdd" type="number" step="0.01" placeholder="e.g 1.35" style="border:3px solid #FFD700" oninput="updateTotalPreview('${n}')"><label>Note</label><input class="gNote"></div>`;
+c.appendChild(d);renumber(n);updateTotalPreview(n);}
+function renumber(n){let s=slug(n);let f=document.querySelectorAll('#forms_'+s+' .gameForm');f.forEach((el,i)=>el.querySelector('b').innerText='⚽ GAME '+(i+1)+' — '+n);document.getElementById('count_'+s).innerText='You go post '+f.length+' games for '+n+' with ONE code';}
+function updateTotalPreview(n){let s=slug(n);let odds=[];document.querySelectorAll('#forms_'+s+' .gOdd').forEach(i=>{let o=parseFloat(i.value);if(o>0)odds.push(o);});let t=1;odds.forEach(o=>t*=o);document.getElementById('total_'+s).innerHTML=odds.length?'🔥 TOTAL COMBINED ODDS: '+t.toFixed(2):'🔥 TOTAL COMBINED ODDS: 0.00';}
+async function postTicket(n){
+  let s=slug(n),day=document.getElementById('day_'+s).value,code=document.getElementById('code_'+s).value.trim();
+  if(!code){alert('Put ONE booking code first!');return}
+  let forms=document.querySelectorAll('#forms_'+s+' .gameForm');let toPost=[],total=1;
+  for(let f of forms){let g={cat:n,day,time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,code,note:f.querySelector('.gNote').value};if(!g.home||!g.away||!g.odd){alert('Fill Home, Away and ODDS!');return}total*=parseFloat(g.odd);toPost.push(g);}
+  await loadData();games.push(...toPost);
+  if(await saveData()){alert('✅ '+n+' Ticket Posted!\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);document.getElementById('code_'+s).value='';document.getElementById('forms_'+s).innerHTML='';formsByCat[n]=0;setGameCount(n,5,null);}
+  else alert('❌ E no post. Check internet.');
+}
+async function saveAnnounce(){await loadData();DATA.announcement=document.getElementById('announce').value;if(await saveData())alert('Announcement Updated!');}
+function renderList(){
+  let groups={};games.forEach(g=>{let k=g.cat+'|'+g.day+'|'+g.code;if(!groups[k])groups[k]=[];groups[k].push(g);});let html='';
+  CATS.forEach(co=>{Object.entries(groups).forEach(([key,gs])=>{if(gs[0].cat!==co.name)return;let t=1;gs.forEach(g=>t*=parseFloat(g.odd)||1);
+  html+=`<div class="card"><b>🎫 ${gs[0].cat} - ${gs[0].day.toUpperCase()} — ${gs.length} Games</b><br>`;gs.forEach(g=>html+=`• ${g.home} vs ${g.away} — ${g.pick} — Odds: ${g.odd}<br>`);
+  html+=`<b>🔥 TOTAL ODDS: ${t.toFixed(2)}</b><div class="codeBox"><span>ONE CODE: ${gs[0].code}</span><button onclick="delTicket('${key}')" style="background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">DELETE</button></div></div>`;});});
+  document.getElementById('list').innerHTML=html||'<p>No tickets yet</p>';
+}
+async function delTicket(key){if(!confirm('Delete this ticket?'))return;let p=key.split('|');await loadData();games=games.filter(g=>!(g.cat===p[0]&&g.day===p[1]&&g.code===p[2]));await saveData();renderList();}
+async function clearAll(){if(!confirm('Delete ALL?'))return;await loadData();games=[];await saveData();renderList();}
+function renderProofs(){
+  let html='';[...DATA.proofs].reverse().forEach(p=>{
+  html+=`<div class="card"><b>${p.name} - ${p.phone}</b><br>${p.plan} | GHS ${p.amount}<br>Trans ID: <b>${p.transId}</b><br>${p.date} | <b>${p.status}</b><br><img src="${p.screenshot}" style="width:100%;border-radius:10px;margin:10px 0">${p.status==='PENDING'?`<button class="btn" onclick="approveProof('${p.myKey}')">✅ APPROVE</button><button class="btn btnRed" onclick="rejectProof('${p.myKey}')">❌ REJECT</button>`:''}</div>`;});
+  document.getElementById('proofList').innerHTML=html||'<p>No proofs yet</p>';
+}
+async function approveProof(k){if(!confirm('You check MoMo App?'))return;await loadData();let p=DATA.proofs.find(x=>x.myKey===k);if(p)p.status='APPROVED';await saveData();renderProofs();alert('✅ Approved!');}
+async function rejectProof(k){await loadData();let p=DATA.proofs.find(x=>x.myKey===k);if(p)p.status='REJECTED';await saveData();renderProofs();}
+</script>
+</body>
+</html>
