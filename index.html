@@ -60,6 +60,9 @@ h2{margin:14px 0 10px}
 .bottomNav div{flex:1;text-align:center;font-size:12px;opacity:.7;cursor:pointer}
 .bottomNav div.active{opacity:1;color:#00ff88}
 .bottomNav span{display:block;font-size:22px}
+.flashBtn{display:inline-block;background:#111;color:#00ff88;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:900;text-decoration:none;margin-top:6px}
+.draftNote{background:#00ff88;color:#000;padding:10px;border-radius:10px;font-weight:900;font-size:13px;text-align:center;margin-bottom:10px}
+.postedBadge{background:#1e0047;border:1px solid #00ff88;color:#00ff88;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:900;display:inline-block;margin:6px 0}
 </style>
 </head>
 <body>
@@ -83,11 +86,12 @@ h2{margin:14px 0 10px}
 <div class="tab" id="t2" onclick="showPage(2)">TICKETS</div>
 <div class="tab" id="t3" onclick="showPage(3)">PROOFS</div>
 <div class="tab" id="t4" onclick="showPage(4)">HISTORY</div>
+<div class="tab" id="t7" onclick="showPage(7)">RECORDS</div>
 <div class="tab" id="t5" onclick="showPage(5)">SUPPORT</div>
 </div>
 <div id="p1" class="page active">
 <h2>Post Games - Each Category Get Its Own Place</h2>
-<p style="font-size:13px;background:#1e0047;padding:12px;border-radius:10px;margin-bottom:12px;line-height:1.6">VIP for VIP, Basketball for Basketball, Free for Free - press the category, post inside am only.<br>Each ticket: All games combine - ONE Total Odds - ONE Booking Code.</p>
+<p style="font-size:13px;background:#1e0047;padding:12px;border-radius:10px;margin-bottom:12px;line-height:1.6">VIP for VIP, Basketball for Basketball, Free for Free - press the category, post inside am only.<br>Each ticket: All games combine - ONE Total Odds - ONE Booking Code.<br>NEW: Draft dey auto-save, games no go vanish. Every ticket carry exact time you post am.</p>
 <div id="catList"></div>
 </div>
 <div id="p2" class="page">
@@ -108,6 +112,11 @@ h2{margin:14px 0 10px}
 <div id="historyStats"></div>
 <div id="historyList"></div>
 <button class="btn btnRed" onclick="clearHistory()">Clear History Only</button>
+</div>
+<div id="p7" class="page">
+<h2>MY RECORDS - All Games I Don Post</h2>
+<p style="font-size:13px;background:#1e0047;padding:10px;border-radius:10px;margin-bottom:12px">Permanent record for reference. Every ticket you post dey here with date + time you post am + Flashscore link. Update/delete ticket no go delete record.</p>
+<div id="recordsList"></div>
 </div>
 <div id="p5" class="page">
 <div style="text-align:center;padding:20px 0 10px">
@@ -138,10 +147,11 @@ h2{margin:14px 0 10px}
 <script>
 const JSONBIN_MASTER_KEY = "$2a$10$TSnKFffQmoYaJLu1id3SHeY/3sOXgwwsnuOocwGecHw8uAu5NfTEq";
 const BIN_ID = "6b3596b627a63f3294e44c1d";
-let DATA={games:[],proofs:[],announcement:"",history:[]};
+let DATA={games:[],proofs:[],announcement:"",history:[],records:[]};
 let currentPage=1;
 let selectedResult={};
 function todayISO(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function getTicketDateISO(day){let d=new Date();if(day==='tomorrow')d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function nowTime(){let d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function formatGameDate(iso){
   if(!iso)return '';
@@ -149,12 +159,15 @@ function formatGameDate(iso){
   let p=iso.split('-');if(p.length!==3)return iso;
   return p[2]+'.'+p[1]+'.'+p[0];
 }
+function postedStamp(){let d=new Date();let dd=String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();let tt=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');return {date:dd,time:tt,full:dd+' - '+tt};}
+function flashLink(h,a){return 'https://www.flashscore.com/search/?q='+encodeURIComponent((h||'')+' '+(a||''));}
+function flashBtnHTML(h,a){return '<a class="flashBtn" href="'+flashLink(h,a)+'" target="_blank" rel="noopener">🔍 View Score on Flashscore →</a>';}
 async function loadData(){
   let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':JSONBIN_MASTER_KEY,'X-Bin-Meta':'false'}});
-  let j=await r.json();DATA=j.record||j;if(!DATA.games)DATA.games=[];if(!DATA.proofs)DATA.proofs=[];if(!DATA.history)DATA.history=[];games=DATA.games;renderList();renderProofs();renderHistory();
+  let j=await r.json();DATA=j.record||j;if(!DATA.games)DATA.games=[];if(!DATA.proofs)DATA.proofs=[];if(!DATA.history)DATA.history=[];if(!DATA.records)DATA.records=[];games=DATA.games;renderList();renderProofs();renderHistory();renderRecords();
 }
 async function saveData(){
-  DATA.games=games;DATA.history=DATA.history||[];
+  DATA.games=games;DATA.history=DATA.history||[];DATA.records=DATA.records||[];
   let r=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID,{method:'PUT',headers:{'Content-Type':'application/json','X-Master-Key':JSONBIN_MASTER_KEY},body:JSON.stringify(DATA)});
   return r.ok;
 }
@@ -187,14 +200,31 @@ window.addEventListener('popstate',function(){
 });
 function showPage(n){
   currentPage=n;
-  [1,2,3,4,5,6].forEach(i=>{let p=document.getElementById('p'+i);if(p)p.classList.toggle('active',i===n);});
-  [1,2,3,4,5].forEach(i=>{let t=document.getElementById('t'+i);if(t)t.classList.toggle('active',i===n);});
+  [1,2,3,4,5,6,7].forEach(i=>{let p=document.getElementById('p'+i);if(p)p.classList.toggle('active',i===n);});
+  [1,2,3,4,5,7].forEach(i=>{let t=document.getElementById('t'+i);if(t)t.classList.toggle('active',i===n);});
   document.getElementById('bHome').classList.toggle('active',n===1);
   document.getElementById('bFavorite').classList.toggle('active',n===6);
   document.getElementById('bSupport').classList.toggle('active',n===5);
   if(n!==1&&n!==5&&n!==6)loadData();
 }
 function slug(c){return c.replace(/[^a-zA-Z0-9]/g,'_');}
+function getDrafts(){try{return JSON.parse(localStorage.getItem('bankers_drafts')||'{}');}catch(e){return {};}}
+function saveDraft(catName){
+  let s=slug(catName);let drafts=getDrafts();let forms=[];
+  document.querySelectorAll('#forms_'+s+' .gameForm').forEach(f=>{forms.push({time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,note:f.querySelector('.gNote').value});});
+  drafts[catName]={day:document.getElementById('day_'+s)?.value||'today',code:document.getElementById('code_'+s)?.value||'',forms};
+  localStorage.setItem('bankers_drafts',JSON.stringify(drafts));
+}
+function clearDraft(catName){let d=getDrafts();delete d[catName];localStorage.setItem('bankers_drafts',JSON.stringify(d));}
+function restoreDraft(catName){
+  let d=getDrafts()[catName];if(!d||!d.forms||!d.forms.length)return false;
+  let s=slug(catName);document.getElementById('day_'+s).value=d.day||'today';document.getElementById('code_'+s).value=d.code||'';updateTicketDateLabel(catName);
+  setGameCount(catName,d.forms.length,null);
+  let forms=document.querySelectorAll('#forms_'+s+' .gameForm');
+  d.forms.forEach((g,i)=>{if(!forms[i])return;forms[i].querySelector('.gTime').value=g.time||'';forms[i].querySelector('.gLeague').value=g.league||'';forms[i].querySelector('.gHome').value=g.home||'';forms[i].querySelector('.gAway').value=g.away||'';forms[i].querySelector('.gPick').value=g.pick||'';forms[i].querySelector('.gOdd').value=g.odd||'';forms[i].querySelector('.gNote').value=g.note||'';});
+  updateTotalPreview(catName);return true;
+}
+function updateTicketDateLabel(n){let s=slug(n);let day=document.getElementById('day_'+s).value;let el=document.getElementById('dateLabel_'+s);if(el)el.innerText='📅 Game Date: '+formatGameDate(getTicketDateISO(day));}
 function buildCatList(){
   let html='<p style="font-size:14px;font-weight:900;margin:6px 0 10px">FREE</p>';
   CATS.forEach(cat=>{
@@ -203,10 +233,12 @@ function buildCatList(){
     html+=`<div class="catHead ${cat.vip?'vipHead':''}" onclick="toggleCat('${cat.name}')"><div>${cat.name}<small>${cat.vip?'VIP ticket - Hide until dem pay':'FREE ticket - Show for everybody'}</small></div><div><span class="badge ${cat.vip?'vipBadge':''}">${cat.vip?'VIP':'FREE'}</span></div></div>
     <div class="catBody" id="body_${s}">
       <div class="editingBanner" id="editing_${s}">EDITING THIS TICKET - Change am, then press SAVE EDIT</div>
+      <div class="draftNote" id="draftNote_${s}" style="display:none">💾 DRAFT RESTORED - Your games no vanish</div>
       <p style="font-size:13px;background:#0f0026;padding:10px;border-radius:10px;margin-bottom:10px">Posting for: <b style="color:#00ff88">${cat.name}</b> - ONLY inside ${cat.name}.</p>
-      <label>Day</label><select id="day_${s}"><option value="today">TODAY</option><option value="tomorrow">TOMORROW</option></select>
+      <label>Day</label><select id="day_${s}" onchange="saveDraft('${cat.name}');updateTicketDateLabel('${cat.name}')"><option value="today">TODAY - ${formatGameDate(getTicketDateISO('today'))}</option><option value="tomorrow">TOMORROW - ${formatGameDate(getTicketDateISO('tomorrow'))}</option></select>
+      <div class="postedBadge" id="dateLabel_${s}">📅 Game Date: ${formatGameDate(getTicketDateISO('today'))}</div>
       <label style="color:#00ff88;font-weight:900">ONE BOOKING CODE FOR THIS ${cat.name.toUpperCase()} TICKET</label>
-      <input id="code_${s}" placeholder="e.g 8K2P4T" style="border:3px solid #00ff88">
+      <input id="code_${s}" placeholder="e.g 8K2P4T" style="border:3px solid #00ff88" oninput="saveDraft('${cat.name}')">
       <label style="font-weight:900;color:#00ff88">HOW MANY GAMES?</label>
       <div style="display:flex;gap:8px;margin-bottom:10px">
         <button class="numBtn" onclick="setGameCount('${cat.name}',1,this)">1</button>
@@ -223,15 +255,17 @@ function buildCatList(){
       <button class="btn" id="postBtn_${s}" onclick="postTicket('${cat.name}')" style="margin-top:12px">POST ${cat.name.toUpperCase()} TICKET</button>
       <button class="saveEditBtn" id="saveEdit_${s}" onclick="saveEdit('${cat.name}')">SAVE EDIT</button>
       <button class="btn btnWhite" id="cancelEdit_${s}" onclick="cancelEdit('${cat.name}')" style="display:none;margin-top:8px">Cancel Edit</button>
+      <button class="btn btnRed" onclick="clearDraftManually('${cat.name}')" style="margin-top:8px">Clear Draft For This Category</button>
     </div>`;
   });
   document.getElementById('catList').innerHTML=html;
 }
-function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.classList.contains('open');document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));if(!o){b.classList.add('open');history.pushState({admin:true},'');if(!formsByCat[n])setGameCount(n,5,null);b.scrollIntoView({behavior:'smooth'});}}
+function clearDraftManually(n){if(confirm('Clear draft for '+n+'?')){clearDraft(n);let s=slug(n);document.getElementById('code_'+s).value='';setGameCount(n,5,null);}}
+function toggleCat(n){let b=document.getElementById('body_'+slug(n));let o=b.classList.contains('open');document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));if(!o){b.classList.add('open');history.pushState({admin:true},'');if(!formsByCat[n]){setGameCount(n,5,null);let restored=restoreDraft(n);if(restored)document.getElementById('draftNote_'+slug(n)).style.display='block';}b.scrollIntoView({behavior:'smooth'});}}
 function setGameCount(n,c,btn){let s=slug(n);if(btn){document.getElementById('body_'+s).querySelectorAll('.numBtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}let el=document.getElementById('forms_'+s);el.innerHTML='';formsByCat[n]=0;for(let i=0;i<c;i++)addGameForm(n);updateTotalPreview(n);}
 function setCustomCount(n){let c=parseInt(document.getElementById('custom_'+slug(n)).value);if(!c){alert('Type number');return}setGameCount(n,c,null);}
 function addGameForm(n){let s=slug(n);let c=document.getElementById('forms_'+s);let idx=c.querySelectorAll('.gameForm').length+1;let d=document.createElement('div');d.className='gameForm';
-d.innerHTML=`<b>GAME ${idx} - ${n}</b><button onclick="this.parentElement.remove();renumber('${n}');updateTotalPreview('${n}')" style="float:right;background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">Remove</button><div style="margin-top:12px"><label>Time</label><input class="gTime" placeholder="15:00"><label>League</label><input class="gLeague"><label>Home Team</label><input class="gHome" placeholder="Kotoko"><label>Away Team</label><input class="gAway" placeholder="Hearts"><label>Pick</label><input class="gPick"><label style="color:#B8860B;font-weight:900">ODDS FOR THIS GAME</label><input class="gOdd" type="number" step="0.01" placeholder="e.g 1.35" style="border:3px solid #FFD700" oninput="updateTotalPreview('${n}')"><label>Note</label><input class="gNote"></div>`;
+d.innerHTML=`<b>GAME ${idx} - ${n}</b><button onclick="this.parentElement.remove();renumber('${n}');updateTotalPreview('${n}');saveDraft('${n}')" style="float:right;background:#ff0040;color:#fff;border:none;padding:6px 10px;border-radius:8px">Remove</button><div style="margin-top:12px"><label>Time - Type like 15:00</label><input class="gTime" type="text" inputmode="numeric" autocomplete="off" placeholder="15:00" oninput="saveDraft('${n}')"><label>League</label><input class="gLeague" type="text" oninput="saveDraft('${n}')"><label>Home Team</label><input class="gHome" type="text" placeholder="Kotoko" oninput="saveDraft('${n}')"><label>Away Team</label><input class="gAway" type="text" placeholder="Hearts" oninput="saveDraft('${n}')"><label>Pick</label><input class="gPick" type="text" oninput="saveDraft('${n}')"><label style="color:#B8860B;font-weight:900">ODDS FOR THIS GAME</label><input class="gOdd" type="number" step="0.01" placeholder="e.g 1.35" style="border:3px solid #FFD700" oninput="updateTotalPreview('${n}');saveDraft('${n}')"><label>Note</label><input class="gNote" type="text" oninput="saveDraft('${n}')"></div>`;
 c.appendChild(d);renumber(n);updateTotalPreview(n);}
 function renumber(n){let s=slug(n);let f=document.querySelectorAll('#forms_'+s+' .gameForm');f.forEach((el,i)=>el.querySelector('b').innerText='GAME '+(i+1)+' - '+n);document.getElementById('count_'+s).innerText='You go post '+f.length+' games for '+n+' with ONE code';}
 function updateTotalPreview(n){let s=slug(n);let odds=[];document.querySelectorAll('#forms_'+s+' .gOdd').forEach(i=>{let o=parseFloat(i.value);if(o>0)odds.push(o);});let t=1;odds.forEach(o=>t*=o);document.getElementById('total_'+s).innerHTML=odds.length?'TOTAL COMBINED ODDS: '+t.toFixed(2):'TOTAL COMBINED ODDS: 0.00';}
@@ -254,18 +288,19 @@ function showEditButtons(n){
 async function postTicket(n){
   let s=slug(n),day=document.getElementById('day_'+s).value,code=document.getElementById('code_'+s).value.trim();
   if(!code){alert('Put ONE booking code first!');return}
+  let gameDateISO=getTicketDateISO(day),gameDate=formatGameDate(gameDateISO),stamp=postedStamp();
   let forms=document.querySelectorAll('#forms_'+s+' .gameForm');let toPost=[],total=1;
-  for(let f of forms){let g={cat:n,day,time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,code,note:f.querySelector('.gNote').value,result:'pending'};if(!g.home||!g.away||!g.odd){alert('Fill Home, Away and ODDS!');return}total*=parseFloat(g.odd);toPost.push(g);}
+  for(let f of forms){let g={cat:n,day,gameDate,gameDateISO,posted:stamp.full,postedDate:stamp.date,postedTime:stamp.time,time:f.querySelector('.gTime').value,league:f.querySelector('.gLeague').value,home:f.querySelector('.gHome').value,away:f.querySelector('.gAway').value,pick:f.querySelector('.gPick').value,odd:f.querySelector('.gOdd').value,code,note:f.querySelector('.gNote').value,result:'pending',flashscore:flashLink(f.querySelector('.gHome').value,f.querySelector('.gAway').value)};if(!g.home||!g.away||!g.odd){alert('Fill Home, Away and ODDS!');return}total*=parseFloat(g.odd);toPost.push(g);}
   await loadData();
   let wasEditing=!!editingTicketKey;
   if(editingTicketKey){games=games.filter(g=>ticketKey(g)!==editingTicketKey);}
   games.push(...toPost);
+  DATA.records=DATA.records||[];toPost.forEach(g=>DATA.records.push({...g,recordId:Date.now()+'-'+g.home+'-'+g.away+'-'+g.code}));
   if(await saveData()){
-    alert((wasEditing?n+' Edit Saved!':n+' Ticket Posted!')+'\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);
-    editingTicketKey=null;
+    alert((wasEditing?n+' Edit Saved!':n+' Ticket Posted!')+'\nGame Date: '+gameDate+'\nPosted: '+stamp.full+'\nTOTAL ODDS: '+total.toFixed(2)+'\nONE CODE: '+code);
+    editingTicketKey=null;clearDraft(n);
     document.getElementById('code_'+s).value='';document.getElementById('forms_'+s).innerHTML='';formsByCat[n]=0;
-    hideEditButtons(n);
-    setGameCount(n,5,null);
+    hideEditButtons(n);setGameCount(n,5,null);renderList();renderRecords();
   } else alert('E no post. Check internet.');
 }
 function saveEdit(n){
@@ -283,10 +318,10 @@ function resultClass(r){if(r==='won')return 'histWon';if(r==='lost')return 'hist
 function renderList(){
   let groups={};games.forEach(g=>{let k=ticketKey(g);if(!groups[k])groups[k]=[];groups[k].push(g);});let html='';
   CATS.forEach(co=>{Object.entries(groups).forEach(([key,gs])=>{if(gs[0].cat!==co.name)return;let t=1;gs.forEach(g=>t*=parseFloat(g.odd)||1);
-  html+=`<div class="card"><b>${gs[0].cat} - ${gs[0].day.toUpperCase()} - ${gs.length} Games</b><br>`;
+  html+=`<div class="card"><b>${gs[0].cat} - ${gs[0].day.toUpperCase()} - ${gs.length} Games</b><br><span class="postedBadge">📅 Game Date: ${gs[0].gameDate||formatGameDate(getTicketDateISO(gs[0].day))}</span><br><span class="postedBadge">🕐 Posted: ${gs[0].posted||''}</span><br>`;
   gs.forEach(g=>{
     let gi=games.indexOf(g);let r=g.result||'pending';
-    html+=`<div class="gameRow">${g.home} vs ${g.away} - ${g.pick} - Odds: ${g.odd} - <span class="${resultClass(r)}">${resultLabel(r)}</span>
+    html+=`<div class="gameRow"><b>${g.time||''}</b> ${g.home} vs ${g.away} - ${g.pick} - Odds: ${g.odd} - <span class="${resultClass(r)}">${resultLabel(r)}</span><br>${flashBtnHTML(g.home,g.away)}
     ${g.historyDate?`<br><small>Date: ${g.historyDate} Time: ${g.historyTime||''}</small>`:''}
     <br>
     <button class="resultBtn ${r==='won'?'wonActive':''}" onclick="chooseResult(${gi},'won')">WON</button>
@@ -296,9 +331,9 @@ function renderList(){
       <b id="histTitle_${gi}" style="color:#111"></b>
       <div style="height:10px"></div>
       <label>Date Game Played</label>
-      <input type="date" id="histDate_${gi}" value="${todayISO()}">
-      <label>Time Game Played</label>
-      <input type="time" id="histTime_${gi}" value="${g.time||nowTime()}">
+      <input type="date" id="histDate_${gi}" value="${g.gameDateISO||todayISO()}">
+      <label>Time Game Played - Type like 15:00</label>
+      <input type="text" inputmode="numeric" id="histTime_${gi}" value="${g.time||nowTime()}" placeholder="15:00">
       <button class="addHistBtn" id="addHistBtn_${gi}" onclick="addToHistory(${gi})">SAVE</button>
       <button class="cancelBtn" onclick="document.getElementById('histForm_${gi}').classList.remove('open')">Cancel</button>
     </div>
@@ -306,6 +341,17 @@ function renderList(){
   });
   html+=`<b>TOTAL ODDS: ${t.toFixed(2)}</b><div class="codeBox"><span>ONE CODE: ${gs[0].code}</span><div style="display:flex;gap:8px"><button class="editBtn" onclick="editTicket('${key}')">EDIT</button><button class="delBtn" onclick="delTicket('${key}')">DELETE</button></div></div></div>`;});});
   document.getElementById('list').innerHTML=html||'<p>No tickets yet</p>';
+}
+function renderRecords(){
+  let el=document.getElementById('recordsList');if(!el)return;let recs=DATA.records||[];
+  if(!recs.length){el.innerHTML='<p>No records yet. Every ticket you post go save here for reference.</p>';return;}
+  let groups={};recs.forEach(g=>{let k=(g.posted||'')+'|'+g.cat+'|'+g.code;if(!groups[k])groups[k]=[];groups[k].push(g);});
+  let html='';Object.values(groups).reverse().forEach(gs=>{let t=1;gs.forEach(g=>t*=parseFloat(g.odd)||1);
+    html+=`<div class="card"><b>${gs[0].cat} - ${gs.length} Games</b><br><span class="postedBadge">📅 Game Date: ${gs[0].gameDate||''}</span><br><span class="postedBadge">🕐 Posted: ${gs[0].posted||''}</span><br>`;
+    gs.forEach(g=>{html+=`<div class="gameRow"><b>${g.time||''}</b> ${g.home} vs ${g.away} - ${g.pick} - Odds: ${g.odd}<br>${flashBtnHTML(g.home,g.away)}</div>`;});
+    html+=`<b>TOTAL: ${t.toFixed(2)} | CODE: ${gs[0].code}</b></div>`;
+  });
+  el.innerHTML=html;
 }
 function chooseResult(gi,result){
   selectedResult[gi]=result;
@@ -354,7 +400,7 @@ function editTicket(key){
   let s=slug(catName);let body=document.getElementById('body_'+s);
   document.querySelectorAll('.catBody').forEach(x=>x.classList.remove('open'));
   body.classList.add('open');
-  document.getElementById('day_'+s).value=ticketGames[0].day;
+  document.getElementById('day_'+s).value=ticketGames[0].day;updateTicketDateLabel(catName);
   document.getElementById('code_'+s).value=ticketGames[0].code;
   setGameCount(catName, ticketGames.length, null);
   let forms=document.querySelectorAll('#forms_'+s+' .gameForm');
@@ -373,10 +419,10 @@ function editTicket(key){
   body.scrollIntoView({behavior:'smooth'});
 }
 async function delTicket(key){
-  if(!confirm('Delete this ticket? History go still remain.'))return;
-  await loadData();games=games.filter(g=>ticketKey(g)!==key);await saveData();renderList();renderHistory();
+  if(!confirm('Delete this ticket? History and RECORDS go still remain.'))return;
+  await loadData();games=games.filter(g=>ticketKey(g)!==key);await saveData();renderList();renderHistory();renderRecords();
 }
-async function clearAll(){if(!confirm('Delete ALL Tickets? History go still remain.'))return;await loadData();games=[];await saveData();renderList();renderHistory();}
+async function clearAll(){if(!confirm('Delete ALL Tickets? History and RECORDS go still remain.'))return;await loadData();games=[];await saveData();renderList();renderHistory();renderRecords();}
 function renderHistory(){
   let h=DATA.history||[];
   let won=h.filter(x=>x.result==='won').length, lost=h.filter(x=>x.result==='lost').length;
@@ -392,7 +438,7 @@ function renderHistory(){
   dates.forEach(d=>{
     html+=`<div><span class="dateBadge">${d}</span></div>`;
     [...byDate[d]].sort((a,b)=>(b.historyTime||'').localeCompare(a.historyTime||'')).forEach(x=>{
-      html+=`<div class="card"><b>${x.historyTime||x.time||''} - ${x.cat}</b><br>${x.home} vs ${x.away}<br>${x.league?x.league+'<br>':''}${x.pick} - Odds: ${x.odd} - <span class="${resultClass(x.result||'pending')}">${resultLabel(x.result||'pending')}</span><br><small>Date: ${d} Time: ${x.historyTime||''} | Code: ${x.code}</small></div>`;
+      html+=`<div class="card"><b>${x.historyTime||x.time||''} - ${x.cat}</b><br>${x.home} vs ${x.away}<br>${x.league?x.league+'<br>':''}${x.pick} - Odds: ${x.odd} - <span class="${resultClass(x.result||'pending')}">${resultLabel(x.result||'pending')}</span><br><small>Game Date: ${x.gameDate||d} | Posted: ${x.posted||''} | Code: ${x.code}</small><br>${flashBtnHTML(x.home,x.away)}</div>`;
     });
   });
   document.getElementById('historyList').innerHTML=html||'<p>No history yet. Press WON / LOST, enter date + time, press SAVE.</p>';
